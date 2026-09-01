@@ -1,0 +1,5 @@
+*.exe
+*.o
+byte_stuffing
+byte_stuffing_client
+byte_stuffing_server
