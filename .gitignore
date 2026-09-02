@@ -3,3 +3,6 @@
 byte_stuffing
 byte_stuffing_client
 byte_stuffing_server
+bit_stuffing
+bit_stuffing_client
+bit_stuffing_server
