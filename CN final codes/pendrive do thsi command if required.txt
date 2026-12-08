@@ -1,0 +1,23 @@
+Yes, you can clear the traces that show a USB drive was plugged in and used on Ubuntu. Ubuntu records USB connections in system logs and tracks opened/copied files in your user history and cache. [1] (https://www.quora.com/How-do-I-erase-the-history-if-I-plugged-a-pen-drive-to-my-PC-on-Linux-OS), [2] (https://gist.github.com/navinthenapster/ce8f7bb2e14a1697074e9b3a4f5d91cd)
+
+1. Clear system and USB connection logs
+
+Ubuntu logs hardware events like USB insertions in system logs and the systemd journal. Open the Terminal and run: [1] (https://gist.github.com/navinthenapster/ce8f7bb2e14a1697074e9b3a4f5d91cd), [2] (https://www.quora.com/How-do-I-erase-the-history-if-I-plugged-a-pen-drive-to-my-PC-on-Linux-OS)
+• Clear the kernel ring buffer: sudo dmesg --clear
+• Vacuum the systemd journal: sudo journalctl --vacuum-time=1s
+• Clear older syslog or kernel log files if your system uses them: sudo truncate -s 0 /var/log/syslog /var/log/kern.log [1] (https://www.quora.com/How-do-I-erase-the-history-if-I-plugged-a-pen-drive-to-my-PC-on-Linux-OS), [2] (https://gist.github.com/navinthenapster/ce8f7bb2e14a1697074e9b3a4f5d91cd)
+
+2. Clear recent files, thumbnails, and file manager cache
+
+When you interact with files on a USB drive, Ubuntu may save recent-file entries, thumbnails, or file manager cache: [1] (https://www.quora.com/How-do-I-erase-the-history-if-I-plugged-a-pen-drive-to-my-PC-on-Linux-OS)
+• Clear recently used files list: rm -f ~/.local/share/recently-used.xbel
+• Clear thumbnail cache: rm -rf ~/.cache/thumbnails/*
+• Clear file manager cache: rm -rf ~/.cache/nautilus/* [1] (https://www.quora.com/How-do-I-erase-the-history-if-I-plugged-a-pen-drive-to-my-PC-on-Linux-OS)
+
+3. Clear terminal and clipboard history
+
+If you used commands or copied text related to the file or drive:
+• Clear current and saved Bash history: history -c && > ~/.bash_history && history -w
+• Clear clipboard contents (if xclip is installed): printf '' | xclip -selection clipboard [1] (https://www.quora.com/How-do-I-erase-the-history-if-I-plugged-a-pen-drive-to-my-PC-on-Linux-OS)
+(Note: Clearing logs on a shared or managed computer may be noticeable if someone checks why logs are empty, and some low-level or external audit logs—if configured—can still record events elsewhere.) [1] (https://www.quora.com/How-do-I-erase-the-history-if-I-plugged-a-pen-drive-to-my-PC-on-Linux-OS), [2] (https://gist.github.com/navinthenapster/ce8f7bb2e14a1697074e9b3a4f5d91cd)
+Are you trying to remove all traces of the USB connection, or just recent files showing up in Ubuntu's file manager? If you share your Ubuntu version, I can give you exact commands for your setup.

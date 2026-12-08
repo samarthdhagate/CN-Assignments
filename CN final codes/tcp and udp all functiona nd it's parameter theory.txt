@@ -1,0 +1,1282 @@
+# **Complete TCP and UDP Socket Programming – Viva Preparation**
+
+I'll explain every important function used in TCP and UDP socket programming in C, especially the questions your mam can ask during a practical viva.
+
+For every function, we'll cover:
+
+1. **Function name and purpose** – in one line.
+2. **Syntax** – general syntax.
+3. **Every parameter** – its general name and meaning.
+4. **Available options** – what values can be used instead.
+5. **Viva questions** – Can we change this value? What happens if we change it?
+
+We'll start with the server address structure because it is used in almost every socket program.
+
+# **PART 1: Structure used in TCP and UDP**
+
+## **1.&#x20;**`struct sockaddr_in`
+
+**Purpose:** It stores the IPv4 address and port number of the server or client.
+
+```
+struct sockaddr_in server;
+```
+
+Here, `server` is a variable of structure type `sockaddr_in`.
+
+### **Understanding its members**
+
+```
+struct sockaddr_in {
+    sa_family_t sin_family;
+    in_port_t sin_port;
+    struct in_addr sin_addr;
+    unsigned char sin_zero[8];
+};
+```
+
+| Member       | Meaning                                                     |
+| ------------ | ----------------------------------------------------------- |
+| `sin_family` | Address family (IPv4 or IPv6-related alternative structure) |
+| `sin_port`   | Port number                                                 |
+| `sin_addr`   | IP address                                                  |
+| `sin_zero`   | Padding bytes, generally kept zero                          |
+
+Let's understand each one.
+
+### **A.&#x20;**`sin_family`
+
+```
+server.sin_family = AF_INET;
+```
+
+- **General parameter name:** Address family.
+- **Meaning:** Specifies which type of IP addressing we are using.
+
+Available options:
+
+| Value      | Meaning                                                         |
+| ---------- | --------------------------------------------------------------- |
+| `AF_INET`  | IPv4                                                            |
+| `AF_INET6` | IPv6 (used with `struct sockaddr_in6`)                          |
+| `AF_UNIX`  | Local communication between processes using Unix domain sockets |
+
+**Mam can ask: Can we replace&#x20;**`AF_INET`**&#x20;with&#x20;**`AF_INET6`**?**
+
+Yes, but you must also use the corresponding IPv6 structure, `sockaddr_in6`, and configure the address accordingly.
+
+### **B.&#x20;**`sin_port`
+
+```
+server.sin_port = htons(8080);
+```
+
+- **General parameter name:** Port number.
+- **Meaning:** Identifies the application or service with which we want to communicate.
+
+Examples:
+
+| Port | Common use                |
+| ---- | ------------------------- |
+| 80   | HTTP                      |
+| 443  | HTTPS                     |
+| 21   | FTP                       |
+| 22   | SSH                       |
+| 53   | DNS                       |
+| 8080 | Commonly used for testing |
+
+**Mam can ask: Can we change 8080?**
+
+Yes. We can use another available port, such as 5000, 8000, 9000, etc.
+
+Important:
+
+- Port numbers range from 0 to 65535.
+- Ports 0–1023 are generally reserved for well-known services.
+- For normal college practicals, we commonly use ports above 1023.
+- The client and server must use matching destination port information.
+
+**What is&#x20;**`htons()`**?**
+
+`htons()` means Host To Network Short.
+
+It converts a 16-bit value from host byte order to network byte order.
+
+```
+htons(8080);
+```
+
+Why do we use it?
+
+Because port numbers must be represented in network byte order (big-endian).
+
+### **C.&#x20;**`sin_addr`
+
+```
+server.sin_addr.s_addr = INADDR_ANY;
+```
+
+- **General parameter name:** IP address.
+- **Meaning:** Specifies which local network interface the server should use.
+
+Common options:
+
+| Value                       | Meaning                                                            |
+| --------------------------- | ------------------------------------------------------------------ |
+| `INADDR_ANY`                | Accept connections/datagrams on any available local IPv4 interface |
+| `INADDR_LOOPBACK`           | Loopback address (127.0.0.1)                                       |
+| `inet_addr("127.0.0.1")`    | Converts an IPv4 address string into binary form                   |
+| `inet_addr("192.168.1.10")` | Specifies a particular IPv4 address                                |
+
+**Mam can ask: What is the difference between&#x20;**`INADDR_ANY`**&#x20;and&#x20;**`INADDR_LOOPBACK`**?**
+
+- `INADDR_ANY`: Server can listen on all available IPv4 network interfaces.
+- `INADDR_LOOPBACK`: Server listens only on the local loopback interface.
+
+**When do we use&#x20;**`127.0.0.1`**?**
+
+When client and server are running on the same computer.
+
+**When do we use&#x20;**`INADDR_ANY`**?**
+
+When we want the server to accept communication through any of its available IPv4 interfaces.
+
+### **D.&#x20;**`sin_zero`
+
+```
+memset(&server, 0, sizeof(server));
+```
+
+- It is an unused padding field.
+- It is generally kept zero.
+- It helps maintain the required structure size and layout.
+
+**Mam can ask: Why do we use&#x20;**`memset()`**?**
+
+To initialize all bytes of the structure to zero so that it does not contain garbage values.
+
+## **2. Difference between&#x20;**`sockaddr_in`**&#x20;and&#x20;**`sockaddr`
+
+This is a very important viva question.
+
+| `sockaddr_in`                  | `sockaddr`                                            |
+| ------------------------------ | ----------------------------------------------------- |
+| Specifically used for IPv4     | General socket address structure                      |
+| Contains IPv4 address and port | Generic address representation                        |
+| Used to configure the address  | Used by socket functions as a generic address pointer |
+
+Example:
+
+```
+struct sockaddr_in server;
+
+bind(sock, (struct sockaddr *)&server, sizeof(server));
+```
+
+**Why do we typecast it?**
+
+Because `bind()` expects a pointer to `struct sockaddr`, but our actual structure is `struct sockaddr_in`.
+
+# **PART 2: Socket creation functions**
+
+## **3.&#x20;**`socket()`
+
+Used in BOTH TCP and UDP
+
+**One-line definition:** Creates a socket endpoint that allows two processes to communicate over a network.
+
+### **Syntax**
+
+```
+int socket(int domain, int type, int protocol);
+```
+
+Example:
+
+```
+int sock = socket(AF_INET, SOCK_STREAM, 0);
+```
+
+There are THREE parameters.
+
+### **Parameter 1:&#x20;**`domain`
+
+- **General name:** Address family / communication domain.
+- **Meaning:** Specifies the addressing system used for communication.
+
+Available options:
+
+| Value      | Meaning                               |
+| ---------- | ------------------------------------- |
+| `AF_INET`  | IPv4                                  |
+| `AF_INET6` | IPv6                                  |
+| `AF_UNIX`  | Local communication between processes |
+
+**Can we change&#x20;**`AF_INET`**?**
+
+Yes. We can use `AF_INET6` for IPv6, but we must also change the address structure accordingly.
+
+### **Parameter 2:&#x20;**`type`
+
+- **General name:** Socket type.
+- **Meaning:** Specifies the type of communication.
+
+Available options:
+
+| Value         | Meaning                                                 |
+| ------------- | ------------------------------------------------------- |
+| `SOCK_STREAM` | TCP – connection-oriented                               |
+| `SOCK_DGRAM`  | UDP – connectionless                                    |
+| `SOCK_RAW`    | Raw socket – direct access to certain network protocols |
+
+**Can we change&#x20;**`SOCK_STREAM`**&#x20;to&#x20;**`SOCK_DGRAM`**?**
+
+Yes, but it changes the communication protocol.
+
+- `SOCK_STREAM` → TCP.
+- `SOCK_DGRAM` → UDP.
+
+For TCP:
+
+```
+socket(AF_INET, SOCK_STREAM, 0);
+```
+
+For UDP:
+
+```
+socket(AF_INET, SOCK_DGRAM, 0);
+```
+
+### **Parameter 3:&#x20;**`protocol`
+
+- **General name:** Protocol number.
+- **Meaning:** Specifies the particular protocol to be used.
+
+Available options:
+
+| Value         | Meaning                                                        |
+| ------------- | -------------------------------------------------------------- |
+| `0`           | Automatically selects the default protocol for the socket type |
+| `IPPROTO_TCP` | TCP protocol                                                   |
+| `IPPROTO_UDP` | UDP protocol                                                   |
+
+**Can we replace 0 with&#x20;**`IPPROTO_TCP`**?**
+
+Yes.
+
+For TCP:
+
+```
+socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+```
+
+For UDP:
+
+```
+socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+```
+
+**Why do we usually write 0?**
+
+Because the operating system automatically selects the appropriate default protocol based on the socket type.
+
+**Remember this combination**
+
+**TCP**
+
+SOCK_STREAM
+
+`socket(AF_INET, SOCK_STREAM, 0);`
+
+**UDP**
+
+SOCK_DGRAM
+
+`socket(AF_INET, SOCK_DGRAM, 0);`
+
+# **PART 3: Server-side TCP functions**
+
+TCP server generally follows this sequence:
+
+**socket()**
+
+**bind()**
+
+**listen()**
+
+**accept()**
+
+**send() / recv()**
+
+**close()**
+
+## **4.&#x20;**`bind()`
+
+**One-line definition:** Assigns a specific IP address and port number to a socket.
+
+### **Syntax**
+
+```
+int bind(int sockfd, const struct sockaddr *addr, socklen_t addrlen);
+```
+
+Example:
+
+```
+bind(sock, (struct sockaddr *)&server, sizeof(server));
+```
+
+### **Parameter 1:&#x20;**`sockfd`
+
+- **General name:** Socket file descriptor.
+- **Meaning:** Identifies the socket created using `socket()`.
+
+Example:
+
+```
+int sock = socket(AF_INET, SOCK_STREAM, 0);
+```
+
+Here, `sock` is passed to `bind()`.
+
+**Can we change its value?**
+
+Yes. The variable name can be anything, such as `sock`, `server_sock`, `s`, etc. But it must contain a valid socket descriptor.
+
+### **Parameter 2:&#x20;**`addr`
+
+- **General name:** Socket address pointer.
+- **Meaning:** Contains the IP address and port number to be assigned to the socket.
+
+Example:
+
+```
+(struct sockaddr *)&server
+```
+
+**Can we change it?**
+
+Yes. We can pass another correctly configured address structure, such as the client's address where appropriate.
+
+For IPv6, we use `sockaddr_in6` and cast it to `struct sockaddr *`.
+
+### **Parameter 3:&#x20;**`addrlen`
+
+- **General name:** Address structure length.
+- **Meaning:** Specifies the size of the address structure in bytes.
+
+Example:
+
+```
+sizeof(server)
+```
+
+**Can we change it?**
+
+Yes, depending on the address structure.
+
+| Value             | Meaning                           |
+| ----------------- | --------------------------------- |
+| `sizeof(server)`  | Size of the IPv4 server structure |
+| `sizeof(client)`  | Size of the IPv4 client structure |
+| `sizeof(server6)` | Size of an IPv6 address structure |
+
+Usually, we use `sizeof()` instead of manually writing the size.
+
+**Mam can ask: Is bind compulsory for TCP and UDP?**
+
+- TCP server: Normally yes, because it needs a known listening port.
+- UDP server: Normally yes, because it needs a known port to receive datagrams.
+- TCP client: Not compulsory; the OS can automatically assign a local port.
+- UDP client: Not compulsory for the same reason.
+
+## **5.&#x20;**`listen()`
+
+TCP only
+
+**One-line definition:** Converts a bound TCP socket into a passive listening socket that waits for incoming connection requests.
+
+### **Syntax**
+
+```
+int listen(int sockfd, int backlog);
+```
+
+Example:
+
+```
+listen(sock, 5);
+```
+
+### **Parameter 1:&#x20;**`sockfd`
+
+- **General name:** Socket descriptor.
+- **Meaning:** Identifies the socket that should listen for connections.
+
+Usually, it is the socket created using `socket()` and configured using `bind()`.
+
+### **Parameter 2:&#x20;**`backlog`
+
+- **General name:** Pending connection queue limit.
+- **Meaning:** Specifies the requested maximum number of pending connections that can be queued.
+
+Examples:
+
+| Value       | Meaning                              |
+| ----------- | ------------------------------------ |
+| `1`         | Small pending connection queue       |
+| `5`         | Commonly used in college practicals  |
+| `10`        | Larger requested queue               |
+| `SOMAXCONN` | System-provided maximum backlog hint |
+
+**Can we change 5 to 10?**
+
+Yes. It changes the requested pending connection queue limit.
+
+**What happens if we use 0?**
+
+It requests a minimal or implementation-dependent queue size. It is not recommended for normal practicals.
+
+**Mam can ask: Is listen used in UDP?**
+
+No. UDP is connectionless and does not establish TCP-style connections.
+
+## **6.&#x20;**`accept()`
+
+TCP only
+
+**One-line definition:** Accepts an incoming client connection and creates a new socket for communication with that client.
+
+### **Syntax**
+
+```
+int accept(int sockfd, struct sockaddr *addr, socklen_t *addrlen);
+```
+
+Example:
+
+```
+struct sockaddr_in client;
+socklen_t len = sizeof(client);
+
+int new_sock = accept(sock, (struct sockaddr *)&client, &len);
+```
+
+### **Parameter 1:&#x20;**`sockfd`
+
+- **General name:** Listening socket descriptor.
+- **Meaning:** The socket that is waiting for incoming connections.
+
+Here, `sock` is the listening socket.
+
+### **Parameter 2:&#x20;**`addr`
+
+- **General name:** Client address pointer.
+- **Meaning:** Stores the address information of the connecting client.
+
+**Can we put NULL here?**
+
+Yes.
+
+```
+accept(sock, NULL, NULL);
+```
+
+The connection is accepted, but the client's address information is not returned to the program.
+
+### **Parameter 3:&#x20;**`addrlen`
+
+- **General name:** Address length pointer.
+- **Meaning:** Specifies the size of the client address structure and receives the actual address length.
+
+Example:
+
+```
+socklen_t len = sizeof(client);
+```
+
+**Why is&#x20;**`&len`**&#x20;used instead of&#x20;**`len`**?**
+
+Because `accept()` expects a pointer to `socklen_t`, so it can update the length.
+
+**Can we change&#x20;**`sizeof(client)`**?**
+
+Yes, if the address structure changes. It should match the actual structure being used.
+
+### **Important viva question: Difference between&#x20;**`sock`**&#x20;and&#x20;**`new_sock`
+
+| `sock`                             | `new_sock`                            |
+| ---------------------------------- | ------------------------------------- |
+| Listening socket                   | Connected communication socket        |
+| Waits for client connections       | Communicates with the accepted client |
+| Used in `listen()` and `accept()`  | Used in `send()` and `recv()`         |
+| Usually kept open for more clients | Can be closed after communication     |
+
+**Does accept create a new socket?**
+
+Yes. It returns a new connected socket descriptor. The original listening socket remains available.
+
+# **PART 4: TCP data transfer functions**
+
+## **7.&#x20;**`send()`
+
+TCP commonly used
+
+**One-line definition:** Sends data through an established socket connection.
+
+### **Syntax**
+
+```
+ssize_t send(int sockfd, const void *buf, size_t len, int flags);
+```
+
+Example:
+
+```
+send(new_sock, message, strlen(message), 0);
+```
+
+### **Parameter 1:&#x20;**`sockfd`
+
+- **General name:** Connected socket descriptor.
+- **Meaning:** Specifies the socket through which data is sent.
+
+For TCP server, we generally use `new_sock`.
+
+### **Parameter 2:&#x20;**`buf`
+
+- **General name:** Buffer pointer.
+- **Meaning:** Points to the data that needs to be transmitted.
+
+Example:
+
+```
+char message[] = "Hello";
+send(new_sock, message, strlen(message), 0);
+```
+
+**Can we change&#x20;**`message`**?**
+
+Yes. We can use any valid buffer containing the data to send.
+
+### **Parameter 3:&#x20;**`len`
+
+- **General name:** Data length.
+- **Meaning:** Specifies the number of bytes to send.
+
+Examples:
+
+| Value             | Meaning                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `strlen(message)` | Length of the string without the null terminator                                                   |
+| `sizeof(message)` | Total size of the array, including null terminator for a character array initialized with a string |
+| `5`               | Sends 5 bytes                                                                                      |
+
+**Can we change it?**
+
+Yes, but it must not exceed the valid available buffer size.
+
+### **Parameter 4:&#x20;**`flags`
+
+- **General name:** Transmission flags.
+- **Meaning:** Controls special sending behaviour.
+
+Available options:
+
+| Value          | Meaning                                                                            |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `0`            | Normal sending                                                                     |
+| `MSG_DONTWAIT` | Non-blocking operation                                                             |
+| `MSG_NOSIGNAL` | Avoids generating SIGPIPE when sending to a closed connection on supported systems |
+| `MSG_OOB`      | Sends out-of-band data where supported                                             |
+
+**Can we replace 0 with&#x20;**`MSG_DONTWAIT`**?**
+
+Yes. It makes the send operation non-blocking. If the operation cannot proceed immediately, it may fail with `EAGAIN` or `EWOULDBLOCK`.
+
+**Why do we usually use 0?**
+
+Because we want normal blocking socket behaviour without special flags.
+
+## **8.&#x20;**`recv()`
+
+TCP commonly used
+
+**One-line definition:** Receives data from an established socket connection.
+
+### **Syntax**
+
+```
+ssize_t recv(int sockfd, void *buf, size_t len, int flags);
+```
+
+Example:
+
+```
+char buffer[1024];
+
+recv(new_sock, buffer, sizeof(buffer), 0);
+```
+
+### **Parameter 1:&#x20;**`sockfd`
+
+- **General name:** Connected socket descriptor.
+- **Meaning:** Specifies the socket from which data is received.
+
+### **Parameter 2:&#x20;**`buf`
+
+- **General name:** Receiving buffer.
+- **Meaning:** Stores the received data.
+
+Example:
+
+```
+char buffer[1024];
+```
+
+**Can we change its size?**
+
+Yes. We can use 512, 1024, 2048, etc., depending on the required data size.
+
+### **Parameter 3:&#x20;**`len`
+
+- **General name:** Maximum receive length.
+- **Meaning:** Specifies the maximum number of bytes to receive.
+
+Examples:
+
+- `sizeof(buffer)`
+- `512`
+- `1024`
+
+**Can we change it?**
+
+Yes, but it must not exceed the available buffer capacity.
+
+### **Parameter 4:&#x20;**`flags`
+
+- **General name:** Receive flags.
+- **Meaning:** Controls special receiving behaviour.
+
+| Value          | Meaning                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `0`            | Normal receiving                                                                                               |
+| `MSG_DONTWAIT` | Non-blocking receiving                                                                                         |
+| `MSG_PEEK`     | Views incoming data without removing it from the receive queue                                                 |
+| `MSG_WAITALL`  | Requests waiting until the specified amount of data is received, subject to interruptions and other conditions |
+
+**Can we replace 0 with&#x20;**`MSG_PEEK`**?**
+
+Yes. It allows us to examine received data without consuming it from the socket's receive queue.
+
+**Important viva question: Does&#x20;**`recv()`**&#x20;always receive the complete message in TCP?**
+
+No. TCP is a byte-stream protocol. A single `recv()` may receive only part of the transmitted data. We may need multiple `recv()` calls.
+
+Also:
+
+- Return value `> 0`: Number of bytes received.
+- Return value `0`: Peer has gracefully closed its sending side.
+- Return value `-1`: Error occurred.
+
+# **PART 5: UDP data transfer functions**
+
+UDP does not use `listen()` or `accept()`.
+
+Its communication functions are `sendto()` and `recvfrom()`.
+
+## **9.&#x20;**`sendto()`
+
+UDP
+
+**One-line definition:** Sends a datagram to a specified destination IP address and port number.
+
+### **Syntax**
+
+```
+ssize_t sendto(
+    int sockfd,
+    const void *buf,
+    size_t len,
+    int flags,
+    const struct sockaddr *dest_addr,
+    socklen_t addrlen
+);
+```
+
+Example:
+
+```
+sendto(sock, message, strlen(message), 0,
+       (struct sockaddr *)&server, sizeof(server));
+```
+
+Let's understand all SIX parameters.
+
+### **Parameter 1:&#x20;**`sockfd`
+
+- **General name:** Socket descriptor.
+- **Meaning:** Identifies the UDP socket used for sending.
+
+### **Parameter 2:&#x20;**`buf`
+
+- **General name:** Data buffer.
+- **Meaning:** Contains the data to be sent.
+
+Example: `message`
+
+### **Parameter 3:&#x20;**`len`
+
+- **General name:** Data length.
+- **Meaning:** Specifies how many bytes need to be sent.
+
+Examples:
+
+- `strlen(message)`
+- `sizeof(message)`
+- A valid fixed byte count.
+
+### **Parameter 4:&#x20;**`flags`
+
+- **General name:** Sending flags.
+- **Meaning:** Controls sending behaviour.
+
+Examples:
+
+- `0` – Normal sending.
+- `MSG_DONTWAIT` – Non-blocking sending.
+- `MSG_CONFIRM` – Linux-specific neighbour reachability confirmation hint.
+
+### **Parameter 5:&#x20;**`dest_addr`
+
+- **General name:** Destination address pointer.
+- **Meaning:** Specifies the receiver's IP address and port number.
+
+Example:
+
+```
+(struct sockaddr *)&server
+```
+
+**Can we change&#x20;**`server`**&#x20;to&#x20;**`client`**?**
+
+Yes, if `client` contains the correct destination address.
+
+### **Parameter 6:&#x20;**`addrlen`
+
+- **General name:** Destination address length.
+- **Meaning:** Specifies the size of the destination address structure.
+
+Example:
+
+```
+sizeof(server)
+```
+
+**Can we change it?**
+
+Yes, according to the address structure used.
+
+## **10.&#x20;**`recvfrom()`
+
+UDP
+
+**One-line definition:** Receives a UDP datagram and can also identify the sender's IP address and port number.
+
+### **Syntax**
+
+```
+ssize_t recvfrom(
+    int sockfd,
+    void *buf,
+    size_t len,
+    int flags,
+    struct sockaddr *src_addr,
+    socklen_t *addrlen
+);
+```
+
+Example:
+
+```
+struct sockaddr_in client;
+socklen_t len = sizeof(client);
+
+recvfrom(sock, buffer, sizeof(buffer), 0,
+         (struct sockaddr *)&client, &len);
+```
+
+### **Parameter 1:&#x20;**`sockfd`
+
+- **General name:** Socket descriptor.
+- **Meaning:** Identifies the UDP socket receiving data.
+
+### **Parameter 2:&#x20;**`buf`
+
+- **General name:** Receiving buffer.
+- **Meaning:** Stores the received datagram.
+
+Example: `buffer`
+
+### **Parameter 3:&#x20;**`len`
+
+- **General name:** Maximum receive length.
+- **Meaning:** Specifies the maximum number of bytes to receive.
+
+Examples:
+
+- `sizeof(buffer)`
+- `512`
+- `1024`
+
+### **Parameter 4:&#x20;**`flags`
+
+- **General name:** Receiving flags.
+- **Meaning:** Controls receiving behaviour.
+
+Examples:
+
+| Value          | Meaning                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `0`            | Normal receiving                                                                                   |
+| `MSG_DONTWAIT` | Non-blocking receiving                                                                             |
+| `MSG_PEEK`     | Views the datagram without removing it from the receive queue                                      |
+| `MSG_TRUNC`    | Linux-specific option to report the original datagram length when a received datagram is truncated |
+
+### **Parameter 5:&#x20;**`src_addr`
+
+- **General name:** Source address pointer.
+- **Meaning:** Stores the address of the sender.
+
+Example:
+
+```
+(struct sockaddr *)&client
+```
+
+**Can we put NULL?**
+
+Yes. If we do not need the sender's address, we can use:
+
+```
+recvfrom(sock, buffer, sizeof(buffer), 0, NULL, NULL);
+```
+
+### **Parameter 6:&#x20;**`addrlen`
+
+- **General name:** Source address length pointer.
+- **Meaning:** Holds the size of the source address structure and receives the actual length.
+
+Example:
+
+```
+socklen_t len = sizeof(client);
+```
+
+**Why do we use&#x20;**`&len`**?**
+
+Because `recvfrom()` expects a pointer so it can update the address length.
+
+# **PART 6: Other important socket functions**
+
+These are frequently used in your practical programs.
+
+## **11.&#x20;**`close()`
+
+**One-line definition:** Closes a socket descriptor and releases the associated resources when no longer needed.
+
+### **Syntax**
+
+```
+int close(int fd);
+```
+
+Example:
+
+```
+close(sock);
+close(new_sock);
+```
+
+| Parameter | Meaning                                       |
+| --------- | --------------------------------------------- |
+| `fd`      | File descriptor or socket descriptor to close |
+
+**Can we change&#x20;**`sock`**&#x20;to&#x20;**`new_sock`**?**
+
+Yes. We can close any valid descriptor that we want to release.
+
+**Important:** In TCP server programs, close the connected socket after communication. Keep the listening socket open if you want to accept more clients.
+
+## **12.&#x20;**`connect()`
+
+**One-line definition:** Initiates a connection with a specified server address.
+
+### **Syntax**
+
+```
+int connect(int sockfd, const struct sockaddr *addr, socklen_t addrlen);
+```
+
+Example:
+
+```
+connect(sock, (struct sockaddr *)&server, sizeof(server));
+```
+
+| Parameter | General name        | Meaning                          |
+| --------- | ------------------- | -------------------------------- |
+| `sockfd`  | Socket descriptor   | Socket used to connect           |
+| `addr`    | Destination address | Server's IP and port             |
+| `addrlen` | Address length      | Size of server address structure |
+
+**Can we change the address?**
+
+Yes. We can connect to another server by changing its IP and port.
+
+**Is connect used in TCP or UDP?**
+
+- TCP: Establishes a connection with the server.
+- UDP: Optional. It associates a default peer with the socket, but does not establish a real connection or perform a TCP-style handshake.
+
+## **13.&#x20;**`setsockopt()`
+
+**One-line definition:** Sets optional behaviour or configuration for a socket.
+
+### **Syntax**
+
+```
+int setsockopt(
+    int sockfd,
+    int level,
+    int optname,
+    const void *optval,
+    socklen_t optlen
+);
+```
+
+Example:
+
+```
+int opt = 1;
+
+setsockopt(sock, SOL_SOCKET, SO_REUSEADDR,
+           &opt, sizeof(opt));
+```
+
+### **Parameter explanation**
+
+| Parameter | General name         | Meaning                             |
+| --------- | -------------------- | ----------------------------------- |
+| `sockfd`  | Socket descriptor    | Socket to configure                 |
+| `level`   | Protocol level       | Specifies where the option belongs  |
+| `optname` | Option name          | Specifies which option to configure |
+| `optval`  | Option value pointer | Points to the value being set       |
+| `optlen`  | Option length        | Size of the option value            |
+
+### **Common options**
+
+**For&#x20;**`level`**:**
+
+| Value         | Meaning              |
+| ------------- | -------------------- |
+| `SOL_SOCKET`  | Socket-level options |
+| `IPPROTO_TCP` | TCP-level options    |
+| `IPPROTO_IP`  | IPv4-level options   |
+
+**For&#x20;**`optname`**:**
+
+| Value          | Meaning                                                    |
+| -------------- | ---------------------------------------------------------- |
+| `SO_REUSEADDR` | Allows reuse of a local address in supported circumstances |
+| `SO_KEEPALIVE` | Enables TCP keepalive                                      |
+| `SO_BROADCAST` | Allows UDP broadcast sending                               |
+| `SO_RCVBUF`    | Configures receive buffer size                             |
+| `SO_SNDBUF`    | Configures send buffer size                                |
+| `TCP_NODELAY`  | Disables TCP Nagle algorithm                               |
+
+**Mam can ask: What does&#x20;**`SO_REUSEADDR`**&#x20;do?**
+
+It allows a socket to reuse a local address in supported situations, which is particularly useful when restarting a TCP server.
+
+### **Understanding the remaining values**
+
+```
+int opt = 1;
+```
+
+- `1` generally means enable the Boolean option.
+- `0` generally means disable it.
+
+```
+&opt
+```
+
+Passes the address of the option value.
+
+```
+sizeof(opt)
+```
+
+Passes the size of the option value.
+
+**Can we change 1 to 0?**
+
+Yes. For `SO_REUSEADDR`, 0 disables it and 1 enables it.
+
+# **PART 7: Supporting functions used in socket programs**
+
+These functions are not socket creation or data-transfer functions, but are important for understanding your code.
+
+## **14.&#x20;**`htons()`
+
+**One-line definition:** Converts a 16-bit value from host byte order to network byte order.
+
+```
+server.sin_port = htons(8080);
+```
+
+| Parameter   | Meaning                 |
+| ----------- | ----------------------- |
+| `hostshort` | 16-bit host-order value |
+
+Example:
+
+```
+htons(8080);
+```
+
+Used for port numbers.
+
+## **15.&#x20;**`htonl()`
+
+**One-line definition:** Converts a 32-bit value from host byte order to network byte order.
+
+```
+server.sin_addr.s_addr = htonl(INADDR_ANY);
+```
+
+| Parameter  | Meaning                 |
+| ---------- | ----------------------- |
+| `hostlong` | 32-bit host-order value |
+
+**Difference between htons and htonl:**
+
+| Function  | Conversion   |
+| --------- | ------------ |
+| `htons()` | 16-bit value |
+| `htonl()` | 32-bit value |
+
+Similarly:
+
+- `ntohs()` = Network To Host Short.
+- `ntohl()` = Network To Host Long.
+
+## **16.&#x20;**`inet_addr()`
+
+**One-line definition:** Converts an IPv4 address string into its binary network representation.
+
+```
+server.sin_addr.s_addr = inet_addr("127.0.0.1");
+```
+
+| Parameter | Meaning             |
+| --------- | ------------------- |
+| `cp`      | IPv4 address string |
+
+Examples:
+
+```
+inet_addr("127.0.0.1");
+inet_addr("192.168.1.10");
+```
+
+A more modern alternative is:
+
+```
+inet_pton(AF_INET, "127.0.0.1", &server.sin_addr);
+```
+
+`inet_pton()` has three parameters:
+
+| Parameter          | General name        | Meaning                           |
+| ------------------ | ------------------- | --------------------------------- |
+| `AF_INET`          | Address family      | IPv4                              |
+| IP string          | Source address      | Address to convert                |
+| `&server.sin_addr` | Destination pointer | Where converted address is stored |
+
+## **17.&#x20;**`memset()`
+
+**One-line definition:** Fills a specified number of bytes with a particular value.
+
+```
+memset(&server, 0, sizeof(server));
+```
+
+| Parameter        | General name    | Meaning                   |
+| ---------------- | --------------- | ------------------------- |
+| `&server`        | Destination     | Structure to initialize   |
+| `0`              | Fill value      | Value used to fill bytes  |
+| `sizeof(server)` | Number of bytes | Total bytes to initialize |
+
+**Can we change 0 to another value?**
+
+Yes, technically, but for initializing socket address structures we generally use 0.
+
+## **18.&#x20;**`strlen()`
+
+**One-line definition:** Returns the number of characters in a string, excluding the null terminator.
+
+```
+strlen(message);
+```
+
+| Parameter | General name | Meaning                           |
+| --------- | ------------ | --------------------------------- |
+| `message` | String       | String whose length is calculated |
+
+Example:
+
+```
+char message[] = "Hello";
+strlen(message);   // 5
+sizeof(message);   // 6
+```
+
+Why the difference?
+
+Because `sizeof()` includes the null character `\0` in this example.
+
+# **PART 8: TCP vs UDP – All functions at a glance**
+
+This table is particularly useful before your practical viva.
+
+| Function       | TCP      | UDP | Purpose                        |
+| -------------- | -------- | --- | ------------------------------ |
+| `socket()`     |          |     | Creates socket                 |
+| `bind()`       |          |     | Assigns IP and port            |
+| `listen()`     |          |     | Waits for TCP connections      |
+| `accept()`     |          |     | Accepts TCP client             |
+| `connect()`    |          |     | Connects TCP or sets UDP peer  |
+| `send()`       |          |     | Sends data                     |
+| `recv()`       |          |     | Receives data                  |
+| `sendto()`     | Possible |     | Sends to specified destination |
+| `recvfrom()`   | Possible |     | Receives with sender address   |
+| `close()`      |          |     | Closes socket                  |
+| `setsockopt()` |          |     | Configures socket              |
+
+Note: `send()` and `recv()` can also be used with UDP sockets, and `sendto()`/`recvfrom()` can technically be used with connection-oriented sockets. The table shows their typical practical usage.
+
+# **PART 9: Important differences mam can ask**
+
+| Question                  | TCP                                                 | UDP                                      |
+| ------------------------- | --------------------------------------------------- | ---------------------------------------- |
+| Connection-oriented?      | Yes                                                 | No                                       |
+| Reliable delivery?        | Yes, provides reliable ordered byte-stream delivery | No delivery guarantee                    |
+| Connection establishment? | Three-way handshake                                 | No handshake                             |
+| `listen()` required?      | Server uses it                                      | No                                       |
+| `accept()` required?      | Server uses it                                      | No                                       |
+| `sendto()` required?      | No                                                  | Commonly used                            |
+| `recvfrom()` required?    | No                                                  | Commonly used                            |
+| Data format               | Byte stream                                         | Datagrams                                |
+| Message boundaries        | Not preserved                                       | Preserved                                |
+| Flow control              | Yes                                                 | No built-in transport flow control       |
+| Congestion control        | Yes                                                 | No built-in transport congestion control |
+
+# **PART 10: Most important parameter-based viva questions**
+
+These are the questions I would particularly recommend preparing.
+
+| Mam's question                                            | Correct answer                                                  |
+| --------------------------------------------------------- | --------------------------------------------------------------- |
+| Can we replace `AF_INET`?                                 | Yes, with another suitable address family, such as `AF_INET6`.  |
+| Can we replace `SOCK_STREAM`?                             | Yes, with `SOCK_DGRAM` for UDP.                                 |
+| Why do we use 0 in `socket()`?                            | It selects the default protocol.                                |
+| Can we replace 0 with `IPPROTO_TCP`?                      | Yes, for TCP.                                                   |
+| Why do we use `htons()`?                                  | To convert port numbers into network byte order.                |
+| What is `INADDR_ANY`?                                     | It allows the server to bind to all local IPv4 interfaces.      |
+| Can we change port 8080?                                  | Yes, to another available port.                                 |
+| Why do we typecast `sockaddr_in`?                         | Socket functions generally expect a generic `sockaddr` pointer. |
+| Why do we use `sizeof(server)`?                           | To provide the address structure's size.                        |
+| Why does `accept()` return a new socket?                  | To separate client communication from the listening socket.     |
+| Can we use `listen()` in UDP?                             | No, UDP does not establish TCP-style connections.               |
+| Can we use `connect()` in UDP?                            | Yes, but it does not establish a TCP-style connection.          |
+| What is backlog?                                          | Requested maximum pending connection queue size.                |
+| Can we put NULL in `accept()`?                            | Yes, if we do not need the client's address.                    |
+| Can we put NULL in `recvfrom()`?                          | Yes, if we do not need the sender's address.                    |
+| What is the difference between `send()` and `sendto()`?   | `sendto()` explicitly specifies the destination address.        |
+| What is the difference between `recv()` and `recvfrom()`? | `recvfrom()` can also return the sender's address.              |
+| Why do we use `memset()`?                                 | To initialize the structure and avoid garbage values.           |
+| What does `close()` do?                                   | Closes the socket descriptor.                                   |
+| What is the difference between `sock` and `new_sock`?     | Listening socket versus accepted communication socket.          |
+
+# **PART 11: TCP and UDP complete flow – Remember for practicals**
+
+## **TCP server and client**
+
+SERVER
+
+**socket()**
+
+**bind()**
+
+**listen()**
+
+**accept()**
+
+**send() / recv()**
+
+**close()**
+
+CLIENT
+
+**socket()**
+
+**connect()**
+
+**send() / recv()**
+
+**close()**
+
+The client and server exchange data after the TCP connection is established.
+
+## **UDP server and client**
+
+SERVER
+
+**socket()**
+
+**bind()**
+
+**recvfrom()**
+
+**sendto()**
+
+**close()**
+
+CLIENT
+
+**socket()**
+
+**sendto()**
+
+**recvfrom()**
+
+**close()**
+
+UDP communication does not require connection establishment, listening, or accepting.
+
+## **My recommendation for your viva**
+
+Give special attention to these five areas:
+
+1. `socket()` – all three parameters and their alternatives.
+2. `struct sockaddr_in` – all members, especially `AF_INET`, `htons()` and `INADDR_ANY`.
+3. `bind()`, `listen()` and `accept()` – all parameters and their differences.
+4. `send()`, `recv()`, `sendto()` and `recvfrom()` – buffer, length, flags and address parameters.
+5. `setsockopt()` – especially `SO_REUSEADDR`, `SOL_SOCKET` and `opt`.
+
+**One important point:** The function parameters' variable names can change, but their types, meanings and requirements must be respected. Also, a function returning success does not always mean that the entire requested amount of data was transferred.
+
+Next, we can do a proper **mam-style TCP/UDP practical viva**, where I ask you questions such as "Can you replace this 0?", "What if we remove this parameter?" and "What happens if we use `INADDR_LOOPBACK` instead?" and check your answers one by one.
