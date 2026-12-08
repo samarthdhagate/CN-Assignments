@@ -1,2 +1,0 @@
-# CN-Assignments
-CN assignments 
